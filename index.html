@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Shift &amp; Salary — v11.8 Auto-Calc &amp; Chart</title>
+  <style>
+    :root {
+      --bg: #f8faf9;
+      --surface: #ffffff;
+      --surface-2: #f2f5f3;
+      --cell-bg: #f7f9f8;
+      --ink: #1b2420;
+      --muted: #66736c;
+      --line: #e5ebe8;
+      --accent: #187a5b;
+      --accent-soft: #eaf6f1;
+      --blue: #3b82f6;
+      --amber: #e09132;
+      --warn: #9a4d22;
+      --warn-soft: #fdf0e8;
+      --ok: #1b7355;
+      --ok-soft: #e9f6f0;
+      --seg25: #187a5b;
+      --seg28: #d89b52;
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans Myanmar", "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: linear-gradient(180deg, #ffffff 0%, var(--bg) 42%, #f4f7f6 100%);
+      color: var(--ink);
+      line-height: 1.5;
+      padding-bottom: 102px;
+      min-height: 100dvh;
+    }
+    header.topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line); padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .dot-live { width: 9px; height: 9px; border-radius: 999px; background: var(--accent); flex-shrink: 0; box-shadow: 0 0 0 4px var(--accent-soft); }
+    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .brand p { margin: 0; font-size: 0.78rem; color: var(--muted); }
+    .lang-pill { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; }
+    .lang-pill button { border: none; background: transparent; color: var(--muted); font-size: 0.78rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+    .lang-pill button.active { background: var(--accent); color: #fff; }
+
+    main { max-width: 720px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: 0 6px 24px rgba(24, 54, 42, 0.04); }
+    .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .circle-btn { width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 1.05rem; cursor: pointer; }
+    .month-center { text-align: center; }
+    .month-title { font-size: 1.25rem; font-weight: 700; }
+    .month-sub { font-size: 0.8rem; color: var(--muted); }
+    .toolbar-row { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .seg-mode { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+    .seg-mode button { border: none; background: transparent; color: var(--muted); font-size: 0.82rem; font-weight: 600; padding: 7px 14px; border-radius: 9px; cursor: pointer; }
+    .seg-mode button.active { background: var(--accent); color: #fff; }
+    .add-btn { border: none; background: var(--accent); color: #fff; font-weight: 600; font-size: 0.85rem; padding: 9px 15px; border-radius: 12px; cursor: pointer; }
+
+    .dow-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .day-cell { aspect-ratio: 1 / 1.05; border-radius: 14px; border: 1px solid #edf2ef; background: var(--cell-bg); color: var(--ink); font-size: 0.92rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; padding: 0; }
+    .day-cell.muted { opacity: 0.35; background: #fff; border-color: transparent; cursor: default; }
+    .day-cell.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .dots { display: flex; gap: 3px; height: 6px; align-items: center; }
+    .dot { width: 5px; height: 5px; border-radius: 999px; }
+    .dot.blue { background: var(--blue); }
+    .dot.amber { background: var(--amber); }
+    .day-cell.selected .dot { background: #dff7ee; }
+
+    .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .detail-title { font-weight: 700; font-size: 0.96rem; }
+    .detail-stat { font-weight: 700; color: var(--accent); font-size: 0.94rem; }
+    .shift-item { margin-top: 10px; padding: 11px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .shift-item .meta { font-size: 0.78rem; color: var(--muted); }
+    .item-actions { display: flex; align-items: center; gap: 6px; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.over { background: var(--warn-soft); color: var(--warn); }
+
+    .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .kpi .label { font-size: 0.74rem; color: var(--muted); }
+    .kpi .val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+
+    .chart-wrap { margin-top: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+    svg.line-chart { width: 100%; height: 190px; display: block; overflow: visible; }
+    .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    .chart-bars { display: grid; gap: 10px; margin-top: 12px; }
+    .bar-item { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; font-size: 0.8rem; }
+    .stacked { display: flex; height: 22px; border-radius: 9px; overflow: hidden; background: var(--surface-2); }
+    .seg-25 { background: var(--seg25); }
+    .seg-28 { background: var(--seg28); }
+    .week-row { border: 1px solid var(--line); border-radius: 14px; padding: 11px; margin-top: 10px; background: #fff; }
+    .week-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; font-weight: 600; }
+    .bar { height: 7px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 7px; }
+    .bar > i { display: block; height: 100%; background: var(--accent); }
+    .bar.over > i { background: var(--warn); }
+
+    .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 6px 10px; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.danger { color: var(--warn); border-color: #f1cdb8; background: var(--warn-soft); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .row-actions { display: inline-flex; gap: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: 0.74rem; }
+    .table-wrap { overflow-x: auto; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: grid; gap: 14px; }
+    .note { font-size: 0.76rem; color: var(--muted); margin-top: 8px; }
+
+    dialog { border: 1px solid var(--line); border-radius: 18px; padding: 0; width: min(92vw, 440px); background: #fff; color: var(--ink); box-shadow: 0 20px 50px rgba(18, 36, 28, 0.16); }
+    dialog::backdrop { background: rgba(18, 36, 28, 0.35); backdrop-filter: blur(3px); }
+    .dlg-body { padding: 16px; display: grid; gap: 10px; }
+    .dlg-body h3 { margin: 0 0 4px; font-size: 1rem; }
+    .field { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+    .field input, .field select { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 0.9rem; color: var(--ink); background: #fcfdfb; }
+    .preview-box { background: var(--accent-soft); border: 1px solid #cce9dc; color: var(--accent); border-radius: 12px; padding: 8px 12px; font-size: 0.84rem; font-weight: 700; display: flex; justify-content: space-between; }
+    .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+    nav.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(14px); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); }
+    nav.bottom-nav button { border: none; background: transparent; color: var(--muted); font-size: 0.82rem; font-weight: 600; padding: 8px 4px; border-radius: 12px; cursor: pointer; }
+    nav.bottom-nav button.active { color: var(--accent); background: var(--accent-soft); }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <span class="dot-live"></span>
+      <div class="brand">
+        <h1 id="appTitle">Shift &amp; Salary</h1>
+        <p id="appSub">အလုပ်ဆိုင်းနှင့် လစာ မှတ်တမ်း</p>
+      </div>
+    </div>
+    <div class="lang-pill">
+      <button data-lang="my" class="active">မြန်မာ</button>
+      <button data-lang="en">EN</button>
+      <button data-lang="ja">日本語</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="pane-shifts" class="tab-pane active">
+      <div class="card">
+        <div class="month-nav">
+          <button class="circle-btn" id="prevMonthBtn" type="button">←</button>
+          <div class="month-center">
+            <div class="month-title" id="monthLabel">2026-12</div>
+            <div class="month-sub" id="monthHint">လပြောင်းရန် swipe သို့မဟုတ် ခလုတ်နှိပ်ပါ</div>
+          </div>
+          <button class="circle-btn" id="nextMonthBtn" type="button">→</button>
+        </div>
+        <div class="toolbar-row">
+          <div class="seg-mode">
+            <button id="cutoffBtn" class="active" type="button">Cutoff</button>
+            <button id="calendarBtn" type="button">Calendar</button>
+          </div>
+          <button class="add-btn" id="addShiftBtn" type="button">+ Shift ထည့်ရန်</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="dow-grid"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <div class="card" id="dayDetailCard"></div>
+    </section>
+
+    <section id="pane-salary" class="tab-pane">
+      <div class="card"><div class="kpis" id="salaryKpis"></div></div>
+      <div class="card">
+        <div class="detail-head">
+          <strong>လစဉ် ဝင်ငွေ နှိုင်းယှဉ်ချက် (ခန့်မှန်း Line Chart)</strong>
+          <button class="btn" id="addMonthBtn" type="button">+ Add Month</button>
+        </div>
+        <div class="chart-wrap">
+          <svg class="line-chart" id="lineChartSvg" viewBox="0 0 600 190"></svg>
+          <div class="slider-row">
+            <span id="simLabel">ခန့်မှန်းဝင်ငွေ စမ်းကြည့်ရန်:</span>
+            <input type="range" id="simSlider" min="50000" max="180000" step="500" value="86715" />
+            <strong id="simValue">¥86,715</strong>
+          </div>
+        </div>
+        <div class="chart-bars" id="salaryChart"></div>
+      </div>
+      <div class="card">
+        <strong>အပတ်စဉ် နာရီပေါင်း စစ်ချက် (28h / 40h — သီးခြားစီ)</strong>
+        <div id="weekList"></div>
+      </div>
+    </section>
+
+    <section id="pane-settings" class="tab-pane">
+      <div class="card">
+        <div class="detail-head">
+          <strong>JSON Backup / Restore</strong>
+          <button class="btn primary" id="addRateBtn" type="button">+ Add Rate</button>
+        </div>
+        <div class="settings-actions" style="margin-top:10px;">
+          <button class="btn" id="exportJsonBtn" type="button">JSON Backup</button>
+          <button class="btn" id="importJsonBtn" type="button">Restore JSON</button>
+          <button class="btn danger" id="resetBtn" type="button">Reset v11</button>
+          <input type="file" id="jsonInput" accept="application/json,.json" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Job</th><th>Item</th><th>Value</th><th>Effective</th><th>Action</th></tr></thead>
+            <tbody id="ratesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="rateDialog">
+    <form method="dialog" class="dlg-body" id="rateForm">
+      <h3 id="rateDialogTitle">Edit Rate</h3>
+      <label class="field">Job
+        <select id="rateJob"><option value="7-Eleven">7-Eleven</option><option value="タコの壺">タコの壺</option></select>
+      </label>
+      <label class="field">Item <input id="rateItem" type="text" required /></label>
+      <label class="field">Value <input id="rateValue" type="text" required /></label>
+      <label class="field">Effective <input id="rateEffective" type="date" required /></label>
+      <div class="dlg-actions">
+        <button class="btn" type="button" id="rateCancelBtn">Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="shiftDialog">
+    <form method="dialog" class="dlg-body" id="shiftForm">
+      <h3 id="shiftDialogTitle">Edit Shift</h3>
+      <label class="field">Date <input id="shiftDate" type="date" required /></label>
+      <label class="field">Job
+        <select id="shiftJob"><option value="7eleven">7-Eleven</option><option value="takonotsubo">タコの壺</option></select>
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label class="field">Start <input id="shiftStart" type="time" required /></label>
+        <label class="field">End <input id="shiftEnd" type="time" required /></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label class="field">Break (min) <input id="shiftBreak" type="number" step="5" min="0" value="30" /></label>
+        <label class="field">Meal (¥) <input id="shiftMeal" type="number" step="10" min="0" value="140" /></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label class="field">Base Rate (¥/h) <input id="shiftRate" type="number" step="1" min="0" value="1180" /></label>
+        <label class="field">Bank <input id="shiftBank" type="text" value="第四北越銀行" /></label>
+      </div>
+      <div class="preview-box">
+        <span id="calcHoursText">0.00h</span>
+        <span id="calcNetText">¥0</span>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn" type="button" id="shiftCancelBtn">Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <nav class="bottom-nav">
+    <button class="active" data-tab="shifts" id="navShifts">ဆိုင်းများ</button>
+    <button data-tab="salary" id="navSalary">လစာ</button>
+    <button data-tab="settings" id="navSettings">ဆက်တင်</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "shift_tracker_v11_8_autocalc";
+    const I18N = {
+      my: { sub: "အလုပ်ဆိုင်းနှင့် လစာ မှတ်တမ်း", hint: "လပြောင်းရန် swipe သို့မဟုတ် ခလုတ်နှိပ်ပါ", addShift: "+ Shift ထည့်ရန်", navShifts: "ဆိုင်းများ", navSalary: "လစာ", navSettings: "ဆက်တင်", edit: "Edit", del: "Delete" },
+      en: { sub: "Shift & Salary Tracker", hint: "Swipe or tap arrows to change month", addShift: "+ Add Shift", navShifts: "Shifts", navSalary: "Salary", navSettings: "Settings", edit: "Edit", del: "Delete" },
+      ja: { sub: "シフト・給料トラッカー", hint: "スワイプまたは矢印で月切替", addShift: "+ シフト追加", navShifts: "マイシフト", navSalary: "給料計算", navSettings: "設定", edit: "編集", del: "削除" }
+    };
+    const DEFAULT_STATE = {
+      lang: "my", tab: "shifts", mode: "cutoff", month: "2026-12", selectedDate: "2026-12-28",
+      simEstimate: 86715,
+      shifts: [{"id": "s1", "date": "2026-12-18", "weekStart": "2026-12-14", "jobId": "takonotsubo", "start": "17:30", "end": "23:15", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OK", "hours": 5.25, "netYen": 6424}, {"id": "s2", "date": "2026-12-21", "weekStart": "2026-12-21", "jobId": "7eleven", "start": "06:30", "end": "09:00", "breakMin": 0, "mealYen": 0, "rateOverride": 1108, "bank": "ゆうちょ銀行", "status": "OVER", "hours": 2.5, "netYen": 2770}, {"id": "s3", "date": "2026-12-21", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:30", "end": "23:30", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OVER", "hours": 5.5, "netYen": 6793}, {"id": "s4", "date": "2026-12-22", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:30", "end": "22:00", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OVER", "hours": 4.0, "netYen": 4580}, {"id": "s5", "date": "2026-12-23", "weekStart": "2026-12-21", "jobId": "7eleven", "start": "06:30", "end": "09:00", "breakMin": 0, "mealYen": 0, "rateOverride": 1108, "bank": "ゆうちょ銀行", "status": "OVER", "hours": 2.5, "netYen": 2770}, {"id": "s6", "date": "2026-12-23", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:15", "end": "00:00", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OVER", "hours": 6.25, "netYen": 7825}, {"id": "s7", "date": "2026-12-24", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:00", "end": "22:00", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OVER", "hours": 4.5, "netYen": 5170}, {"id": "s8", "date": "2026-12-25", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:00", "end": "23:30", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OVER", "hours": 6.0, "netYen": 7383}, {"id": "s9", "date": "2026-12-26", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:00", "end": "00:15", "breakMin": 30, "mealYen": 140, "rateOverride": 1190, "bank": "第四北越銀行", "status": "OVER", "hours": 6.75, "netYen": 8562}, {"id": "s10", "date": "2026-12-27", "weekStart": "2026-12-21", "jobId": "takonotsubo", "start": "17:00", "end": "22:30", "breakMin": 30, "mealYen": 140, "rateOverride": 1190, "bank": "第四北越銀行", "status": "OVER", "hours": 5.0, "netYen": 5959}, {"id": "s11", "date": "2026-12-28", "weekStart": "2026-12-28", "jobId": "7eleven", "start": "06:30", "end": "09:00", "breakMin": 0, "mealYen": 0, "rateOverride": 1108, "bank": "ゆうちょ銀行", "status": "OK", "hours": 2.5, "netYen": 2770}, {"id": "s12", "date": "2026-12-28", "weekStart": "2026-12-28", "jobId": "takonotsubo", "start": "17:00", "end": "00:00", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OK", "hours": 6.5, "netYen": 8120}, {"id": "s13", "date": "2026-12-29", "weekStart": "2026-12-28", "jobId": "takonotsubo", "start": "17:15", "end": "00:00", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OK", "hours": 6.25, "netYen": 7825}, {"id": "s14", "date": "2026-12-30", "weekStart": "2026-12-28", "jobId": "7eleven", "start": "06:30", "end": "09:00", "breakMin": 0, "mealYen": 0, "rateOverride": 1108, "bank": "ゆうちょ銀行", "status": "OK", "hours": 2.5, "netYen": 2770}, {"id": "s15", "date": "2026-12-30", "weekStart": "2026-12-28", "jobId": "takonotsubo", "start": "17:00", "end": "00:30", "breakMin": 30, "mealYen": 140, "rateOverride": 1180, "bank": "第四北越銀行", "status": "OK", "hours": 7.0, "netYen": 8858}, {"id": "s16", "date": "2026-12-31", "weekStart": "2026-12-28", "jobId": "7eleven", "start": "06:30", "end": "11:30", "breakMin": 0, "mealYen": 0, "rateOverride": 1108, "bank": "ゆうちょ銀行", "status": "OK", "hours": 5.0, "netYen": 5540}],
+      weeks: [{"weekStart": "2026-12-14", "weekEnd": "2026-12-20", "type": "通常枠", "limitHours": 28.0, "totalHours": 5.25, "remainingHours": 22.75, "status": "OK", "estNet": 6424}, {"weekStart": "2026-12-21", "weekEnd": "2026-12-27", "type": "繁忙期枠", "limitHours": 40.0, "totalHours": 43.0, "remainingHours": -3.0, "status": "OVER", "estNet": 51812}, {"weekStart": "2026-12-28", "weekEnd": "2027-01-03", "type": "繁忙期枠", "limitHours": 40.0, "totalHours": 29.75, "remainingHours": 10.25, "status": "OK", "estNet": 35883}],
+      summary: [{"month": "2026-12", "cutoff25": "11/16〜12/15", "cutoff28": "11/21〜12/20", "payout25": 0, "payout28": 140588, "total28": 140588, "diffPrev": 0}, {"month": "2027-01", "cutoff25": "12/16〜01/15", "cutoff28": "12/21〜01/20", "payout25": 16620, "payout28": 71075, "total28": 87695, "diffPrev": 0}, {"month": "2027-02", "cutoff25": "01/16〜02/15", "cutoff28": "01/21〜02/20", "payout25": 0, "payout28": 0, "total28": 86715, "diffPrev": 0}, {"month": "2027-03", "cutoff25": "02/16〜03/15", "cutoff28": "02/21〜03/20", "payout25": 0, "payout28": 0, "total28": 86715, "diffPrev": 0}],
+      customMonths: [],
+      rates: [
+        { id: "r1", job: "7-Eleven", item: "Base Rate", value: "¥1,108/h", effective: "2026-12-01" },
+        { id: "r2", job: "7-Eleven", item: "Break / Meal", value: "0m / ¥0", effective: "2026-12-01" },
+        { id: "r3", job: "タコの壺", item: "Weekday Rate", value: "¥1,180/h", effective: "2026-12-01" },
+        { id: "r4", job: "タコの壺", item: "Weekend/Holiday Rate", value: "¥1,190/h", effective: "2026-12-01" },
+        { id: "r5", job: "タコの壺", item: "Night Multiplier", value: "1.25x (22:00-05:00)", effective: "2026-12-01" },
+        { id: "r6", job: "タコの壺", item: "Break / Meal", value: "30m / ¥140", effective: "2026-12-01" }
+      ]
+    };
+
+    const cloneDef = () => JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let state = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...cloneDef(), ...JSON.parse(raw) } : cloneDef();
+      } catch { return cloneDef(); }
+    })();
+    const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const yen = (n) => "¥" + Math.round(Number(n || 0)).toLocaleString("ja-JP");
+
+    function calcShift(start, end, breakMin, mealYen, rate) {
+      const [sh, sm] = (start || "17:00").split(":").map(Number);
+      let [eh, em] = (end || "22:00").split(":").map(Number);
+      let sMin = sh * 60 + sm;
+      let eMin = eh * 60 + em;
+      if (eMin <= sMin) eMin += 24 * 60;
+      const workMin = Math.max(0, eMin - sMin - (Number(breakMin) || 0));
+      let nightMin = 0;
+      for (let t = sMin; t < eMin; t += 15) {
+        const mod = t % (24 * 60);
+        if (mod >= 22 * 60 || mod < 5 * 60) nightMin += 15;
+      }
+      const nightRatio = (eMin - sMin) > 0 ? Math.min(1, nightMin / (eMin - sMin)) : 0;
+      const nightWorkMin = workMin * nightRatio;
+      const dayWorkMin = workMin - nightWorkMin;
+      const gross = (dayWorkMin / 60) * rate + (nightWorkMin / 60) * rate * 1.25;
+      const netYen = Math.max(0, Math.round(gross - (Number(mealYen) || 0)));
+      return { hours: Number((workMin / 60).toFixed(2)), netYen };
+    }
+
+    function inCutoff(dateStr, monthStr, mode) {
+      if (mode === "calendar") return dateStr.startsWith(monthStr);
+      const [y, m] = monthStr.split("-").map(Number);
+      const prev = new Date(y, m - 2, 1);
+      const pStr = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+      return (dateStr >= `${pStr}-21` && dateStr <= `${monthStr}-20`);
+    }
+
+    function shiftMonth(ym, delta) {
+      const [y, m] = ym.split("-").map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function renderLineChart(points) {
+      const svg = document.getElementById("lineChartSvg");
+      const W = 600, H = 190, padL = 56, padR = 24, padT = 20, padB = 34;
+      const maxV = Math.max(160000, ...points.map((p) => p.value));
+      const minV = 0;
+      const xOf = (i) => padL + (i / Math.max(1, points.length - 1)) * (W - padL - padR);
+      const yOf = (v) => padT + (1 - (v - minV) / (maxV - minV)) * (H - padT - padB);
+
+      let grid = "";
+      for (let g = 0; g <= 3; g++) {
+        const val = (maxV / 3) * g;
+        const y = yOf(val);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#dce5e0" stroke-dasharray="4 4" />`;
+        grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#66736c">¥${Math.round(val / 1000)}k</text>`;
+      }
+      const poly = points.map((p, i) => `${xOf(i)},${yOf(p.value)}`).join(" ");
+      const dots = points.map((p, i) => {
+        const cx = xOf(i), cy = yOf(p.value);
+        return `
+          <circle cx="${cx}" cy="${cy}" r="5" fill="#187a5b" stroke="#ffffff" stroke-width="2" />
+          <text x="${cx}" y="${cy - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="#1b2420">${yen(p.value)}</text>
+          <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#66736c">${p.label}</text>`;
+      }).join("");
+      svg.innerHTML = grid + `<polyline fill="none" stroke="#187a5b" stroke-width="3" points="${poly}" />` + dots;
+    }
+
+    function render() {
+      const t = I18N[state.lang] || I18N.my;
+      document.getElementById("appSub").textContent = t.sub;
+      document.getElementById("monthHint").textContent = t.hint;
+      document.getElementById("addShiftBtn").textContent = t.addShift;
+      document.getElementById("navShifts").textContent = t.navShifts;
+      document.getElementById("navSalary").textContent = t.navSalary;
+      document.getElementById("navSettings").textContent = t.navSettings;
+      document.getElementById("monthLabel").textContent = state.month;
+
+      document.querySelectorAll(".lang-pill button").forEach((b) => b.classList.toggle("active", b.dataset.lang === state.lang));
+      document.getElementById("cutoffBtn").classList.toggle("active", state.mode === "cutoff");
+      document.getElementById("calendarBtn").classList.toggle("active", state.mode === "calendar");
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+      document.getElementById("pane-" + state.tab).classList.add("active");
+      document.querySelectorAll("nav.bottom-nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+
+      const filteredShifts = state.shifts.filter((s) => inCutoff(s.date, state.month, state.mode));
+      const byDate = {};
+      filteredShifts.forEach((s) => { (byDate[s.date] = byDate[s.date] || []).push(s); });
+
+      const [y, m] = state.month.split("-").map(Number);
+      const first = new Date(y, m - 1, 1);
+      const startOffset = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m, 0).getDate();
+      let cells = "";
+      for (let i = 0; i < startOffset; i++) cells += `<div class="day-cell muted"></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${state.month}-${String(d).padStart(2, "0")}`;
+        const list = byDate[ds] || [];
+        const has7 = list.some((s) => s.jobId === "7eleven");
+        const hasT = list.some((s) => s.jobId === "takonotsubo");
+        const sel = state.selectedDate === ds ? "selected" : "";
+        cells += `<button class="day-cell ${sel}" type="button" data-date="${ds}"><span>${d}</span><span class="dots">${has7 ? '<i class="dot blue"></i>' : ''}${hasT ? '<i class="dot amber"></i>' : ''}</span></button>`;
+      }
+      document.getElementById("calGrid").innerHTML = cells;
+
+      const dayShifts = state.shifts.filter((s) => s.date === state.selectedDate);
+      const dayH = dayShifts.reduce((a, s) => a + (Number(s.hours) || 0), 0);
+      const dayN = dayShifts.reduce((a, s) => a + (Number(s.netYen) || 0), 0);
+      document.getElementById("dayDetailCard").innerHTML = `
+        <div class="detail-head">
+          <span class="detail-title">${state.selectedDate} (${state.mode.toUpperCase()})</span>
+          <span class="detail-stat">${dayH.toFixed(2)}h · ${yen(dayN)}</span>
+        </div>
+        ${dayShifts.length ? dayShifts.map((s) => `
+          <div class="shift-item">
+            <div>
+              <strong>${s.jobId === "7eleven" ? "7-Eleven" : "タコの壺"}</strong>
+              <div class="meta">${s.start}–${s.end} · ${Number(s.hours).toFixed(2)}h · Break ${s.breakMin || 0}m · Meal ${yen(s.mealYen || 0)} · ${s.bank}</div>
+            </div>
+            <div class="item-actions">
+              <span class="badge ${s.status === "OVER" ? "over" : "ok"}">${yen(s.netYen)}</span>
+              <button class="btn" data-edit-shift="${s.id}">${t.edit}</button>
+              <button class="btn danger" data-del-shift="${s.id}">${t.del}</button>
+            </div>
+          </div>
+        `).join("") : `<p class="note">No shifts on this date.</p>`}
+      `;
+
+      const totalH = filteredShifts.reduce((a, s) => a + (Number(s.hours) || 0), 0);
+      const totalN = filteredShifts.reduce((a, s) => a + (Number(s.netYen) || 0), 0);
+      document.getElementById("salaryKpis").innerHTML = `
+        <div class="kpi"><div class="label">Filtered Shifts (${state.mode})</div><div class="val">${filteredShifts.length}</div></div>
+        <div class="kpi"><div class="label">Hours</div><div class="val">${totalH.toFixed(2)}h</div></div>
+        <div class="kpi"><div class="label">Net Total</div><div class="val">${yen(totalN)}</div></div>
+        <div class="kpi"><div class="label">Forecast (Slider)</div><div class="val">${yen(state.simEstimate)}</div></div>
+      `;
+
+      const sim = Number(state.simEstimate) || 86715;
+      document.getElementById("simSlider").value = sim;
+      document.getElementById("simValue").textContent = yen(sim);
+      const linePoints = [
+        { label: "2026-12", value: 140588 },
+        { label: "2027-01", value: 87695 },
+        { label: "2027-02", value: sim },
+        { label: "2027-03", value: sim }
+      ];
+      renderLineChart(linePoints);
+
+      const allMonths = [...state.summary, ...state.customMonths.map((x) => ({ ...x, total28: (x.payout25 || 0) + (x.payout28 || 0) }))];
+      const maxV = Math.max(180000, ...allMonths.map((m) => m.total28 || 0));
+      document.getElementById("salaryChart").innerHTML = allMonths.map((m) => `
+        <div class="bar-item">
+          <strong>${m.month}</strong>
+          <div class="stacked"><div class="seg-25" style="width:${((m.payout25 || 0) / maxV) * 100}%"></div><div class="seg-28" style="width:${((m.payout28 || 0) / maxV) * 100}%"></div></div>
+          <span>${yen(m.total28)}</span>
+        </div>
+      `).join("");
+
+      document.getElementById("weekList").innerHTML = state.weeks.map((w) => {
+        const isOver = w.status === "OVER" || w.totalHours > w.limitHours;
+        const pct = Math.min(100, (w.totalHours / w.limitHours) * 100);
+        return `<div class="week-row"><div class="week-top"><span>${w.weekStart} ～ ${w.weekEnd} · ${w.type}</span><span class="badge ${isOver ? "over" : "ok"}">${w.totalHours.toFixed(2)}h / ${w.limitHours}h</span></div><div class="bar ${isOver ? "over" : ""}"><i style="width:${pct}%"></i></div></div>`;
+      }).join("");
+
+      const guard = state.rates.length <= 1;
+      document.getElementById("ratesBody").innerHTML = state.rates.map((r) => `
+        <tr><td>${r.job}</td><td>${r.item}</td><td>${r.value}</td><td>${r.effective}</td>
+        <td><div class="row-actions"><button class="btn" data-edit-rate="${r.id}">${t.edit}</button><button class="btn danger" data-del-rate="${r.id}" ${guard ? "disabled" : ""}>${t.del}</button></div></td></tr>
+      `).join("");
+    }
+
+    let editingRateId = null, editingShiftId = null;
+    function updateShiftPreview() {
+      const job = document.getElementById("shiftJob").value;
+      const rateEl = document.getElementById("shiftRate");
+      const r = calcShift(
+        document.getElementById("shiftStart").value,
+        document.getElementById("shiftEnd").value,
+        document.getElementById("shiftBreak").value,
+        document.getElementById("shiftMeal").value,
+        Number(rateEl.value) || (job === "7eleven" ? 1108 : 1180)
+      );
+      document.getElementById("calcHoursText").textContent = r.hours.toFixed(2) + "h";
+      document.getElementById("calcNetText").textContent = yen(r.netYen);
+    }
+    function openRateDialog(rate) {
+      editingRateId = rate ? rate.id : null;
+      document.getElementById("rateDialogTitle").textContent = rate ? "Edit Rate" : "Add Rate";
+      document.getElementById("rateJob").value = rate ? rate.job : "7-Eleven";
+      document.getElementById("rateItem").value = rate ? rate.item : "";
+      document.getElementById("rateValue").value = rate ? rate.value : "";
+      document.getElementById("rateEffective").value = rate ? rate.effective : "2026-12-01";
+      document.getElementById("rateDialog").showModal();
+    }
+    function openShiftDialog(shift) {
+      editingShiftId = shift ? shift.id : null;
+      document.getElementById("shiftDialogTitle").textContent = shift ? "Edit Shift" : "Add Shift";
+      document.getElementById("shiftDate").value = shift ? shift.date : state.selectedDate;
+      document.getElementById("shiftJob").value = shift ? shift.jobId : "takonotsubo";
+      document.getElementById("shiftStart").value = shift ? shift.start : "17:00";
+      document.getElementById("shiftEnd").value = shift ? shift.end : "22:00";
+      document.getElementById("shiftBreak").value = shift ? (shift.breakMin ?? 30) : 30;
+      document.getElementById("shiftMeal").value = shift ? (shift.mealYen ?? 140) : 140;
+      document.getElementById("shiftRate").value = shift ? (shift.rateOverride ?? 1180) : 1180;
+      document.getElementById("shiftBank").value = shift ? (shift.bank || "第四北越銀行") : "第四北越銀行";
+      updateShiftPreview();
+      document.getElementById("shiftDialog").showModal();
+    }
+
+    ["shiftStart","shiftEnd","shiftBreak","shiftMeal","shiftRate"].forEach((id) =>
+      document.getElementById(id).addEventListener("input", updateShiftPreview)
+    );
+    document.getElementById("shiftJob").addEventListener("change", (e) => {
+      document.getElementById("shiftRate").value = e.target.value === "7eleven" ? 1108 : 1180;
+      if (e.target.value === "7eleven") { document.getElementById("shiftBreak").value = 0; document.getElementById("shiftMeal").value = 0; document.getElementById("shiftBank").value = "ゆうちょ銀行"; }
+      else { document.getElementById("shiftBreak").value = 30; document.getElementById("shiftMeal").value = 140; document.getElementById("shiftBank").value = "第四北越銀行"; }
+      updateShiftPreview();
+    });
+
+    document.addEventListener("click", (e) => {
+      const lang = e.target.dataset.lang; if (lang) { state.lang = lang; save(); render(); return; }
+      const tab = e.target.dataset.tab; if (tab) { state.tab = tab; save(); render(); return; }
+      const date = e.target.closest("[data-date]")?.dataset.date; if (date) { state.selectedDate = date; save(); render(); return; }
+      const rEdit = e.target.dataset.editRate; if (rEdit) { openRateDialog(state.rates.find((r) => r.id === rEdit)); return; }
+      const rDel = e.target.dataset.delRate; if (rDel && state.rates.length > 1) { state.rates = state.rates.filter((r) => r.id !== rDel); save(); render(); return; }
+      const sEdit = e.target.dataset.editShift; if (sEdit) { openShiftDialog(state.shifts.find((s) => s.id === sEdit)); return; }
+      const sDel = e.target.dataset.delShift; if (sDel) { state.shifts = state.shifts.filter((s) => s.id !== sDel); save(); render(); return; }
+    });
+
+    document.getElementById("simSlider").addEventListener("input", (e) => { state.simEstimate = Number(e.target.value); save(); render(); });
+    document.getElementById("addRateBtn").addEventListener("click", () => openRateDialog(null));
+    document.getElementById("rateCancelBtn").addEventListener("click", () => document.getElementById("rateDialog").close());
+    document.getElementById("rateForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const payload = { job: document.getElementById("rateJob").value, item: document.getElementById("rateItem").value.trim(), value: document.getElementById("rateValue").value.trim(), effective: document.getElementById("rateEffective").value };
+      state.rates = editingRateId ? state.rates.map((r) => (r.id === editingRateId ? { ...r, ...payload } : r)) : [...state.rates, { id: "r" + Date.now(), ...payload }];
+      save(); render(); document.getElementById("rateDialog").close();
+    });
+    document.getElementById("addShiftBtn").addEventListener("click", () => openShiftDialog(null));
+    document.getElementById("shiftCancelBtn").addEventListener("click", () => document.getElementById("shiftDialog").close());
+    document.getElementById("shiftForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const start = document.getElementById("shiftStart").value, end = document.getElementById("shiftEnd").value;
+      const breakMin = Number(document.getElementById("shiftBreak").value) || 0, mealYen = Number(document.getElementById("shiftMeal").value) || 0;
+      const rateOverride = Number(document.getElementById("shiftRate").value) || 1180;
+      const calc = calcShift(start, end, breakMin, mealYen, rateOverride);
+      const date = document.getElementById("shiftDate").value;
+      const payload = { date, weekStart: date.slice(0, 7) + "-01", jobId: document.getElementById("shiftJob").value, start, end, breakMin, mealYen, rateOverride, bank: document.getElementById("shiftBank").value.trim() || "第四北越銀行", hours: calc.hours, netYen: calc.netYen };
+      state.shifts = editingShiftId ? state.shifts.map((s) => (s.id === editingShiftId ? { ...s, ...payload } : s)) : [...state.shifts, { id: "s" + Date.now(), status: "OK", ...payload }];
+      state.selectedDate = date; save(); render(); document.getElementById("shiftDialog").close();
+    });
+
+    document.getElementById("prevMonthBtn").addEventListener("click", () => { state.month = shiftMonth(state.month, -1); save(); render(); });
+    document.getElementById("nextMonthBtn").addEventListener("click", () => { state.month = shiftMonth(state.month, 1); save(); render(); });
+    document.getElementById("cutoffBtn").addEventListener("click", () => { state.mode = "cutoff"; save(); render(); });
+    document.getElementById("calendarBtn").addEventListener("click", () => { state.mode = "calendar"; save(); render(); });
+    document.getElementById("addMonthBtn").addEventListener("click", () => {
+      const month = prompt("Month (YYYY-MM):", "2027-07"); if (!month || !/^\d{4}-\d{2}$/.test(month.trim())) return;
+      const p25 = Number(prompt("25th payout ¥:", "0") || 0), p28 = Number(prompt("28th payout ¥:", "0") || 0);
+      state.customMonths.push({ month: month.trim(), payout25: p25, payout28: p28 }); save(); render();
+    });
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "shift-tracker-v11.8.json"; a.click(); URL.revokeObjectURL(url);
+    });
+    document.getElementById("importJsonBtn").addEventListener("click", () => document.getElementById("jsonInput").click());
+    document.getElementById("jsonInput").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      try { const d = JSON.parse(await f.text()); if (Array.isArray(d.shifts)) { state = { ...cloneDef(), ...d }; save(); render(); } } catch {}
+      e.target.value = "";
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => { localStorage.removeItem(STORAGE_KEY); state = cloneDef(); render(); });
+
+    render();
+  </script>
+</body>
+</html>
